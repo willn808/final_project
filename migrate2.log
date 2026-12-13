@@ -1,0 +1,41 @@
+Timing is on.
+SET
+Time: 0.201 ms
+SET
+Time: 0.038 ms
+SET
+Time: 0.061 ms
+SET
+Time: 0.039 ms
+DROP INDEX
+Time: 121.015 ms
+DROP INDEX
+Time: 88.976 ms
+BEGIN
+Time: 0.061 ms
+ALTER TABLE
+Time: 0.525 ms
+CREATE TABLE
+Time: 21.004 ms
+INSERT 0 31509687
+Time: 143197.824 ms (02:23.198)
+COMMIT
+Time: 0.607 ms
+ANALYZE
+Time: 1450.962 ms (00:01.451)
+ rows_before | rows_after 
+-------------+------------
+    31514424 |   31509687
+(1 row)
+
+Time: 101426.787 ms (01:41.427)
+CREATE INDEX
+Time: 8041.781 ms (00:08.042)
+       status       
+--------------------
+ STARTING RUM INDEX
+(1 row)
+
+Time: 0.208 ms
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.

@@ -1,0 +1,54 @@
+Timing is on.
+SET
+Time: 0.189 ms
+SET
+Time: 0.049 ms
+SET
+Time: 0.060 ms
+SET
+Time: 0.038 ms
+CREATE EXTENSION
+Time: 3819.942 ms (00:03.820)
+CREATE EXTENSION
+Time: 19.564 ms
+CREATE SEQUENCE
+Time: 31.851 ms
+CREATE SEQUENCE
+Time: 1.004 ms
+BEGIN
+Time: 0.086 ms
+ALTER TABLE
+Time: 0.268 ms
+CREATE TABLE
+Time: 57.001 ms
+INSERT 0 7178987
+Time: 101349.099 ms (01:41.349)
+COMMIT
+Time: 0.339 ms
+ANALYZE
+Time: 2187.953 ms (00:02.188)
+ users_rows 
+------------
+    7178987
+(1 row)
+
+Time: 3676.453 ms (00:03.676)
+CREATE TABLE
+Time: 376.175 ms
+ALTER TABLE
+Time: 29.019 ms
+CREATE INDEX
+Time: 80974.740 ms (01:20.975)
+ERROR:  could not create unique index "tweets_pkey"
+DETAIL:  Key (id_tweets)=(1347306351182053376) is duplicated.
+CONTEXT:  parallel worker
+Time: 1952.105 ms (00:01.952)
+ERROR:  out of memory
+DETAIL:  Failed on request of size 19 in memory context "Rum build temporary context".
+Time: 506431.141 ms (08:26.431)
+       status       
+--------------------
+ MIGRATION FINISHED
+(1 row)
+
+Time: 0.264 ms
