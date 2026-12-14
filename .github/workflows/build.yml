@@ -1,24 +1,47 @@
-name: build
+name: tests
 
 on:
   push:
   pull_request:
 
 jobs:
-  build:
+  tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      - name: Make the scripts executable
+        run: chmod +x services/web/entrypoint.sh load_test_data.sh test.sh
+
       - name: Build the development containers
         run: docker compose build
 
-      - name: Start the services and check the app responds
+      - name: Start the development containers
+        run: docker compose up -d
+
+      - name: Wait for the database and the web app
         run: |
-          docker compose up -d
-          for i in $(seq 1 30); do
-            curl -sf http://localhost:1142/ && exit 0
+          for i in $(seq 1 90); do
+            if docker compose exec -T db pg_isready -h 127.0.0.1 -p 5432 >/dev/null 2>&1; then
+              if curl -sf -o /dev/null http://localhost:1142/; then
+                echo "stack is ready"
+                exit 0
+              fi
+            fi
             sleep 2
           done
           docker compose logs
           exit 1
+
+      - name: Load the test data
+        run: ./load_test_data.sh
+
+      - name: Run the tests
+        run: ./test.sh
+
+      - name: Lint exactly like the production build
+        run: docker compose exec -T web sh -c "pip install --quiet flake8==6.0.0 && flake8 --ignore=E501,F401 ."
+
+      - name: Show the container logs on failure
+        if: failure()
+        run: docker compose logs --tail 200

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros.html" import message_list %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h1>Search</h1>
+<form class="searchbar" method="get" action="{{ url_for('search') }}">
+<input type="text" name="q" value="{{ q }}" maxlength="200" placeholder="Search messages" autofocus>
+<button type="submit">Search</button>
+</form>
+{% if suggestion %}
+<p class="suggest">Did you mean: <a href="{{ url_for('search', q=suggestion) }}">{{ suggestion }}</a>?</p>
+{% endif %}
+{% if not q %}
+<p class="note">Enter one or more words to search all messages.</p>
+{% elif empty_query %}
+<p class="note">Your search only contains very common words. Try more specific words.</p>
+{% elif messages %}
+{{ message_list(messages) }}
+{% elif page > 1 %}
+<p class="note">There are no more results.</p>
+{% else %}
+<p class="note">No messages match your search.</p>
+{% endif %}
+{% if messages or page > 1 %}
+<div class="pager">
+{% if page > 1 %}<a href="{{ url_for('search', q=q, page=page - 1) }}">&larr; Previous</a>{% else %}<span></span>{% endif %}
+<span>Page {{ page }}</span>
+{% if has_next %}<a href="{{ url_for('search', q=q, page=page + 1) }}">Next &rarr;</a>{% else %}<span></span>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

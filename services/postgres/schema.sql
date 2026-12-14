@@ -67,7 +67,7 @@ CREATE INDEX tweets_rum_idx ON tweets USING rum(to_tsvector('english', text) rum
  */
 CREATE MATERIALIZED VIEW fts_words AS
 SELECT word, ndoc
-FROM ts_stat($$ SELECT to_tsvector('simple', text) FROM tweets TABLESAMPLE SYSTEM (5) $$)
+FROM ts_stat($$ SELECT to_tsvector('simple', text) FROM public.tweets TABLESAMPLE SYSTEM (5) $$)
 WHERE ndoc >= 5 AND word ~ '^[a-z]{3,30}$';
 CREATE UNIQUE INDEX fts_words_word_idx ON fts_words(word);
 CREATE INDEX fts_words_trgm_idx ON fts_words USING gin(word gin_trgm_ops);

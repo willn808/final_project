@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Home{% endblock %} - Chirp</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f5f8fa; color: #14171a; line-height: 1.45; }
+header { background: #1da1f2; }
+nav { max-width: 720px; margin: 0 auto; padding: 0 16px; display: flex; flex-wrap: wrap; align-items: center; }
+nav a { color: #fff; text-decoration: none; padding: 14px 12px; font-weight: 600; }
+nav a:hover { background: rgba(255, 255, 255, 0.18); }
+nav .brand { font-size: 1.2em; padding-left: 0; margin-right: auto; }
+nav .brand:hover { background: none; }
+main { max-width: 720px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 1.4em; margin: 8px 0 16px; }
+.messages { list-style: none; margin: 0; padding: 0; }
+.message { background: #fff; border: 1px solid #e1e8ed; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+.meta { font-size: 0.9em; color: #657786; margin-bottom: 4px; }
+.author { font-weight: 700; color: #14171a; }
+.body { white-space: pre-wrap; overflow-wrap: anywhere; }
+mark { background: #ffe066; padding: 0 2px; border-radius: 2px; }
+.pager { display: flex; justify-content: space-between; align-items: center; margin: 16px 0; color: #657786; }
+.pager a, button { background: #1da1f2; color: #fff; border: 0; border-radius: 18px; padding: 8px 18px; font-size: 1em; font-weight: 600; text-decoration: none; cursor: pointer; }
+.pager a:hover, button:hover { background: #0d8ddb; }
+.pager span { min-width: 90px; text-align: center; }
+form.card { background: #fff; border: 1px solid #e1e8ed; border-radius: 8px; padding: 16px; }
+label { display: block; font-weight: 600; margin: 10px 0 4px; }
+input[type=text], input[type=password], textarea { width: 100%; padding: 9px 10px; border: 1px solid #ccd6dd; border-radius: 6px; font-size: 1em; font-family: inherit; }
+textarea { min-height: 120px; resize: vertical; }
+form.card button { margin-top: 14px; }
+form.searchbar { display: flex; gap: 8px; margin-bottom: 14px; }
+form.searchbar input { flex: 1; }
+.error { background: #fdecea; border: 1px solid #f5c2c0; color: #a12622; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; }
+.note { color: #657786; }
+.suggest { background: #fff8db; border: 1px solid #f1dd8c; padding: 10px 12px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<header>
+<nav>
+<a class="brand" href="{{ url_for('index') }}">Chirp</a>
+<a href="{{ url_for('index') }}">Home</a>
+<a href="{{ url_for('search') }}">Search</a>
+{% if session.get('id_users') %}
+<a href="{{ url_for('create_message') }}">Create message</a>
+<a href="{{ url_for('logout') }}">Logout ({{ session.get('username') }})</a>
+{% else %}
+<a href="{{ url_for('login') }}">Login</a>
+<a href="{{ url_for('create_account') }}">Create account</a>
+{% endif %}
+</nav>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

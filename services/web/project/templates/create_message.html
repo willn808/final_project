@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Create message{% endblock %}
+{% block content %}
+<h1>Create message</h1>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form class="card" method="post" action="{{ url_for('create_message') }}">
+<label for="text">Message</label>
+<textarea id="text" name="text" maxlength="{{ max_length }}" required autofocus>{{ message }}</textarea>
+<button type="submit">Post message</button>
+</form>
+{% endblock %}

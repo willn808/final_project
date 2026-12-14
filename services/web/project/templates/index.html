@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "macros.html" import message_list %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<h1>Latest messages</h1>
+{% if messages %}
+{{ message_list(messages) }}
+{% else %}
+<p class="note">There are no messages on this page.</p>
+{% endif %}
+<div class="pager">
+{% if page > 1 %}<a href="{{ url_for('index', page=page - 1) }}">&larr; Newer</a>{% else %}<span></span>{% endif %}
+<span>Page {{ page }}</span>
+{% if has_next %}<a href="{{ url_for('index', page=page + 1) }}">Older &rarr;</a>{% else %}<span></span>{% endif %}
+</div>
+{% endblock %}

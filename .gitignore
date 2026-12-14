@@ -3,3 +3,12 @@ env/
 __pycache__/
 services/web/project/media/*
 !services/web/project/media/.gitkeep
+.env.prod
+raw.txt
+raw2.txt
+context.txt
+context2.txt
+build.sh
+build2.sh
+*.log
+nohup.out

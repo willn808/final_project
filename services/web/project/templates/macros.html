@@ -1,0 +1,10 @@
+{% macro message_list(messages) %}
+<ul class="messages">
+{% for m in messages %}
+<li class="message">
+<div class="meta"><span class="author">@{{ m.screen_name }}</span> &middot; <span class="time">{{ m.created_at }}</span></div>
+<div class="body">{{ m.body }}</div>
+</li>
+{% endfor %}
+</ul>
+{% endmacro %}
