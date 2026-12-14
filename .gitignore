@@ -12,3 +12,12 @@ build.sh
 build2.sh
 *.log
 nohup.out
+.env.prod
+raw.txt
+raw2.txt
+context.txt
+context2.txt
+build.sh
+build2.sh
+*.log
+nohup.out
