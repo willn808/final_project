@@ -1,4 +1,5 @@
 import datetime
+import html
 import re
 import secrets
 
@@ -14,7 +15,7 @@ from flask import (
 )
 from flask_sqlalchemy import SQLAlchemy
 from markupsafe import Markup, escape
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
@@ -27,6 +28,19 @@ MAX_QUERY_LENGTH = 200
 MAX_MESSAGE_LENGTH = 1000
 MAX_USERNAME_LENGTH = 50
 MAX_SPELL_WORDS = 10
+MAX_BIGINT = 2 ** 63 - 1
+# /search statements are cancelled after this long, well before gunicorn's
+# 30 second worker timeout would turn a slow query into a 502 page.
+SEARCH_TIMEOUT = "20s"
+QUERY_CANCELED = "57014"
+
+ERROR_PAGES = {
+    400: ("Bad request", "The server could not understand that request."),
+    404: ("Page not found", "There is no page at this address."),
+    405: ("Method not allowed", "This page cannot be requested that way."),
+    413: ("Request too large", "That request is too large."),
+    500: ("Something went wrong", "The server hit an unexpected error. Please try again."),
+}
 
 WORD_RE = re.compile(r"[^\W\d_]+")
 SIMPLE_WORD_RE = re.compile(r"[a-z]{3,30}")
@@ -53,6 +67,13 @@ FROM credentials
 WHERE username = :username
 """
 
+# Session check: one lookup in the primary key of credentials.
+SQL_SESSION_USER = """
+SELECT username
+FROM credentials
+WHERE id_users = :id_users
+"""
+
 SQL_INSERT_USER = """
 INSERT INTO users (screen_name, name, created_at)
 VALUES (:screen_name, :name, now())
@@ -69,8 +90,16 @@ INSERT INTO tweets (id_users, created_at, text, lang)
 VALUES (:id_users, now(), :text, 'en')
 """
 
-SQL_QUERY_NODES = """
-SELECT numnode(websearch_to_tsquery('english', :q)) AS nodes
+# Applies to the current transaction only (third argument true).
+SQL_SEARCH_TIMEOUT = """
+SELECT set_config('statement_timeout', :timeout, true)
+"""
+
+# nodes = 0: the query has no lexemes (stop words, punctuation).
+# tree = 'T': the query has no part an index can look up (only -excluded words).
+SQL_QUERY_INFO = """
+SELECT numnode(s.tsq) AS nodes, querytree(s.tsq) AS tree
+FROM (SELECT websearch_to_tsquery('english', :q) AS tsq) AS s
 """
 
 # Full text search: the RUM index returns the matches already ordered by
@@ -136,7 +165,9 @@ def build_messages(rows, headlines=None):
     """Turn database rows into the dictionaries used by the templates."""
     messages = []
     for row in rows:
-        body = row["text"] or ""
+        # Tweets are stored the way Twitter sends them, with & < > as HTML
+        # entities. Decode here; Jinja escapes the result again on output.
+        body = html.unescape(row["text"] or "")
         if headlines is not None and row["id_tweets"] in headlines:
             body = headlines[row["id_tweets"]]
         messages.append({
@@ -183,9 +214,11 @@ def highlight(rows, q):
     ).mappings().all()
     headlines = {}
     for row in result:
-        html = str(escape(row["headline"] or ""))
-        html = html.replace(start, "<mark>").replace(stop, "</mark>")
-        headlines[row["id_tweets"]] = Markup(html)
+        # Decode the stored entities first, escape everything, and only then
+        # turn the markers into the one tag that is allowed through.
+        marked = str(escape(html.unescape(row["headline"] or "")))
+        marked = marked.replace(start, "<mark>").replace(stop, "</mark>")
+        headlines[row["id_tweets"]] = Markup(marked)
     return headlines
 
 
@@ -230,6 +263,36 @@ def spelling_suggestion(q):
         return changed.get(word, word)
 
     return WORD_RE.sub(replace, lowered)
+
+
+def error_page(error):
+    """Show HTTP errors inside the normal site layout, menu included."""
+    code = getattr(error, "code", None)
+    if code not in ERROR_PAGES:
+        code = 500
+    title, detail = ERROR_PAGES[code]
+    return render_template("error.html", code=code, title=title, detail=detail), code
+
+
+for error_code in ERROR_PAGES:
+    app.register_error_handler(error_code, error_page)
+
+
+@app.before_request
+def drop_stale_session():
+    """Forget a login cookie whose account no longer exists."""
+    if "id_users" not in session:
+        return None
+    id_users = session["id_users"]
+    row = None
+    if isinstance(id_users, int) and not isinstance(id_users, bool) and 0 < id_users <= MAX_BIGINT:
+        row = db.session.execute(
+            sqlalchemy.text(SQL_SESSION_USER),
+            {"id_users": id_users},
+        ).first()
+    if row is None:
+        session.clear()
+    return None
 
 
 @app.route("/")
@@ -319,9 +382,12 @@ def create_message():
         elif len(message) > MAX_MESSAGE_LENGTH:
             error = "Message must be at most {} characters.".format(MAX_MESSAGE_LENGTH)
         else:
+            # Store & < > as entities, exactly like the imported tweets, so
+            # that build_messages() can decode every row the same way and
+            # the text comes back exactly as it was typed.
             db.session.execute(
                 sqlalchemy.text(SQL_INSERT_TWEET),
-                {"id_users": session["id_users"], "text": message},
+                {"id_users": session["id_users"], "text": html.escape(message, quote=False)},
             )
             db.session.commit()
             return redirect(url_for("index"))
@@ -340,24 +406,39 @@ def search():
     messages = []
     has_next = False
     empty_query = False
+    timed_out = False
     suggestion = None
     if q:
-        suggestion = spelling_suggestion(q)
-        nodes = db.session.execute(
-            sqlalchemy.text(SQL_QUERY_NODES),
-            {"q": q},
-        ).scalar_one()
-        if nodes == 0:
-            empty_query = True
-        else:
-            offset = (page - 1) * PER_PAGE
-            rows = db.session.execute(
-                sqlalchemy.text(SQL_SEARCH),
-                {"q": q, "limit": PER_PAGE + 1, "offset": offset},
-            ).mappings().all()
-            has_next = len(rows) > PER_PAGE and page < MAX_PAGE
-            shown = rows[:PER_PAGE]
-            messages = build_messages(shown, highlight(shown, q))
+        try:
+            db.session.execute(
+                sqlalchemy.text(SQL_SEARCH_TIMEOUT),
+                {"timeout": SEARCH_TIMEOUT},
+            )
+            suggestion = spelling_suggestion(q)
+            info = db.session.execute(
+                sqlalchemy.text(SQL_QUERY_INFO),
+                {"q": q},
+            ).mappings().one()
+            # Without at least one positive word the RUM index has nothing
+            # to look up and every tweet would have to be scanned.
+            if info["nodes"] == 0 or (info["tree"] or "").strip() in ("", "T"):
+                empty_query = True
+            else:
+                offset = (page - 1) * PER_PAGE
+                rows = db.session.execute(
+                    sqlalchemy.text(SQL_SEARCH),
+                    {"q": q, "limit": PER_PAGE + 1, "offset": offset},
+                ).mappings().all()
+                has_next = len(rows) > PER_PAGE and page < MAX_PAGE
+                shown = rows[:PER_PAGE]
+                messages = build_messages(shown, highlight(shown, q))
+        except OperationalError as exc:
+            if getattr(exc.orig, "pgcode", None) != QUERY_CANCELED:
+                raise
+            db.session.rollback()
+            messages = []
+            has_next = False
+            timed_out = True
     return render_template(
         "search.html",
         q=q,
@@ -365,6 +446,7 @@ def search():
         messages=messages,
         has_next=has_next,
         empty_query=empty_query,
+        timed_out=timed_out,
         suggestion=suggestion,
     )
 

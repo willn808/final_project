@@ -37,7 +37,7 @@ jobs:
         run: ./load_test_data.sh
 
       - name: Run the tests
-        run: ./test.sh
+        run: TEST_STALE_SESSION=1 ./test.sh
 
       - name: Lint exactly like the production build
         run: docker compose exec -T web sh -c "pip install --quiet flake8==6.0.0 && flake8 --ignore=E501,F401 ."

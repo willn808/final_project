@@ -12,8 +12,10 @@
 {% endif %}
 {% if not q %}
 <p class="note">Enter one or more words to search all messages.</p>
+{% elif timed_out %}
+<p class="note">That search took too long and was stopped. Try more specific words.</p>
 {% elif empty_query %}
-<p class="note">Your search only contains very common words. Try more specific words.</p>
+<p class="note">There is nothing to search for: your query only contains very common words, punctuation or excluded (-) words. Try more specific words.</p>
 {% elif messages %}
 {{ message_list(messages) }}
 {% elif page > 1 %}
